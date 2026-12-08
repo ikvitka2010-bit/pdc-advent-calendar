@@ -450,19 +450,36 @@ function openDay(day){
 async function saveRecipe(){
   const node=document.getElementById('recipeCard'); if(!node) return;
   const btn=document.getElementById('saveBtn'); const old=btn.innerHTML;
-  if(typeof html2canvas==='undefined'){ alert('Збереження недоступне тут. Відкрий календар у браузері.'); return; }
-  let dl=null;
+  if(typeof html2canvas==='undefined'){ alert('Не вдалося підготувати картинку. Онови сторінку й спробуй ще раз.'); return; }
+  const dayN=(document.querySelector('#recipeCard .rdate')||{}).textContent||'';
+  const m=dayN.match(/\d+/); const fname='advent-PDC'+(m?'-den-'+m[0]:'')+'.png';
+  let dl=null;   // всередині Claude — його інструмент збереження; на сайті — звичайне завантаження браузера
   try{ dl = (window.claude && claude.use) ? await claude.use('downloads') : null; }catch(e){ dl=null; }
-  if(!dl){ alert('Збереження картинкою недоступне у цьому перегляді.'); return; }
   btn.innerHTML='Готую картинку…'; btn.disabled=true;
   try{
     const cv=await html2canvas(node,{scale:2,backgroundColor:'#FBF8F1',useCORS:true,logging:false});
     const blob=await new Promise(function(res){ cv.toBlob(res,'image/png'); });
-    await dl.save({filename:'advent-PDC.png', data: blob});
+    if(!blob) throw new Error('no blob');
+    if(dl){ await dl.save({filename:fname, data: blob}); }
+    else { browserSave(blob,fname); }
   }catch(e){
-    if(!(e && e.code==='declined')) alert('Не вдалося зберегти картинку.');
+    if(!(e && (e.code==='declined' || e.name==='AbortError'))) alert('Не вдалося зберегти картинку.');
   }
   btn.innerHTML=old; btn.disabled=false;
+}
+function browserSave(blob,fname){
+  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  // iPhone/iPad: системне меню «Поділитися» → «Зберегти зображення» у Фото
+  if(isIOS && navigator.canShare){
+    try{
+      const file=new File([blob],fname,{type:'image/png'});
+      if(navigator.canShare({files:[file]})){ return navigator.share({files:[file]}).catch(function(){}); }
+    }catch(e){}
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=fname; a.rel='noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },4000);
 }
 
 function closeModal(){ ov.classList.remove('show'); ov.setAttribute('aria-hidden','true'); }
