@@ -356,7 +356,8 @@ function initPoster(){
   const g=grid(); if(!g) return;
   [...g.children].forEach(function(cell){
     const num=cell.querySelector('.knum'); if(!num) return;
-    const day=parseInt(num.textContent,10); if(!day) return;
+    let day=parseInt(num.textContent,10); if(!day) return;
+    if(day>=8&&day<=25) day=day-7;   // на віконцях дата 08.12–25.12 → день 1–18
     const motif=cell.querySelector('img'); if(motif) dayMotif[day]=motif.src;
     decorate(cell,day,stateFor(day),false);
   });
