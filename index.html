@@ -189,6 +189,9 @@ body{background:#FBF8F1;font-family:Poppins,sans-serif;-webkit-font-smoothing:an
 #saveBtn:hover .dlicon{transform:translateY(2px)}
 .btn-snow{position:absolute;top:6px;pointer-events:none;z-index:6;opacity:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));animation:bsnow ease-out forwards}
 @keyframes bsnow{0%{opacity:0;transform:translateY(0) scale(.5) rotate(0)}18%{opacity:.95}100%{opacity:0;transform:translateY(-48px) translateX(var(--dx,0)) scale(1.05) rotate(38deg)}}
+/* плашка «сьогодні» на сьогоднішньому віконці */
+.today-pill{position:absolute;z-index:5;top:8px;left:8px;background:#E1E635;color:#33402C;font-family:Poppins,sans-serif;font-weight:400;font-size:8px;line-height:1;padding:3px 7px 4px;border-radius:999px;border:0;pointer-events:none;white-space:nowrap}
+#board .today-pill{font-size:14px;top:16px;left:16px;padding:6px 13px 7px}
 .cell-snow{position:absolute;pointer-events:none;z-index:7;opacity:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28));animation:csnow ease-out forwards}
 @keyframes csnow{0%{opacity:0;transform:translateY(0) scale(.45) rotate(0)}22%{opacity:.95}100%{opacity:0;transform:translateY(-40px) translateX(var(--dx,0)) scale(1.05) rotate(32deg)}}
 
@@ -336,18 +339,20 @@ function sparkle(btn){
   }
 }
 function cellSparkle(cell){
-  var w=cell.offsetWidth, hh=cell.offsetHeight, n=6;
+  /* білі сніжинки-хрестики злітають з віконця вгору і зникають за 1–1,5 с; шар поверх усього, щоб їх було видно і коли відкривається картка */
+  var r=cell.getBoundingClientRect(), n=8;
   for(var i=0;i<n;i++){
     (function(){
       var f=document.createElement('span'); f.className='cell-snow';
-      f.style.left=(w*0.16+Math.random()*(w*0.68))+'px';
-      f.style.top=(hh*0.42+Math.random()*(hh*0.42))+'px';
+      f.style.position='fixed'; f.style.zIndex='70';
+      f.style.left=(r.left+r.width*0.14+Math.random()*(r.width*0.72))+'px';
+      f.style.top=(r.top+r.height*0.35+Math.random()*(r.height*0.45))+'px';
       f.style.setProperty('--dx',(Math.random()*40-20).toFixed(0)+'px');
-      f.style.animationDuration=(0.9+Math.random()*0.6).toFixed(2)+'s';
-      f.style.animationDelay=(Math.random()*0.12).toFixed(2)+'s';
+      f.style.animationDuration=(1+Math.random()*0.5).toFixed(2)+'s';
+      f.style.animationDelay=(Math.random()*0.1).toFixed(2)+'s';
       var s=(10+Math.random()*7).toFixed(0);
       f.innerHTML='<svg width="'+s+'" height="'+s+'" viewBox="0 0 20 20"><g stroke="#fff" stroke-width="2" stroke-linecap="round"><line x1="10" y1="2.6" x2="10" y2="17.4"/><line x1="2.7" y1="10" x2="17.3" y2="10"/><line x1="5.3" y1="5.6" x2="14.5" y2="14.2"/><line x1="14.6" y1="5.3" x2="5.5" y2="14.6"/></g></svg>';
-      cell.appendChild(f);
+      document.body.appendChild(f);
       setTimeout(function(){ if(f.parentNode) f.parentNode.removeChild(f); },1800);
     })();
   }
@@ -377,10 +382,31 @@ function decorate(cell,day,st,mobile){
     d.innerHTML='<svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'+(mobile?'':' style="color:#33402C;opacity:.6"')+'><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
     cell.appendChild(d);
   }
+  if(st==='active'&&!preview){ const tp=document.createElement('span'); tp.className='today-pill'; tp.textContent='сьогодні'; cell.appendChild(tp); placeTodayPill(cell,mobile); }
   if(day===18){ const s=document.createElement('span'); s.className=mobile?'mstar':'xstar'; s.textContent='\u2605'; if(!mobile)s.style.color='#E1E635'; cell.appendChild(s); }
   cell.addEventListener('pointerdown',function(){ cellSparkle(cell); });
   cell.addEventListener('click',function(){ onCell(day,st); });
   cells.push(cell);
+}
+/* «сьогодні»: за замовчуванням лівий верхній кут; якщо там цифра чи малюнок — перший вільний кут */
+function placeTodayPill(cell,mobile){
+  const tp=cell.querySelector('.today-pill'); if(!tp) return;
+  const o=mobile?8:16;
+  const corners=[['top','left'],['top','right'],['bottom','left'],['bottom','right']];
+  function hits(sel){
+    const pr=tp.getBoundingClientRect(); if(!pr.width) return 0;
+    return [...cell.querySelectorAll(sel)].filter(function(e){ const r=e.getBoundingClientRect(); return r.width && !(r.right<=pr.left||r.left>=pr.right||r.bottom<=pr.top||r.top>=pr.bottom); }).length;
+  }
+  function put(c){ tp.style.top=tp.style.bottom=tp.style.left=tp.style.right='auto'; tp.style[c[0]]=o+'px'; tp.style[c[1]]=o+'px'; }
+  function choose(){
+    let best=null;
+    for(const c of corners){ put(c); const num=hits('.mnum,.knum,.mtick,.tick,.mstar,.xstar,.mlock,.lockdot'); const img=hits('img');
+      if(!num&&!img){ best=c; break; } if(!num&&!best) best=c; }
+    put(best||corners[0]);
+  }
+  requestAnimationFrame(choose);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(choose);
+  window.addEventListener('resize',choose);
 }
 function initPoster(){
   const g=grid(); if(!g) return;
@@ -559,7 +585,7 @@ if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(fit); }
 </script>
 <!-- ===== Плашка «Додай на головний екран» (тільки мобільний, тільки в браузері) ===== -->
 <style>
-#a2hs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:none;align-items:center;gap:10px;background:#33402C;color:#FBF8F1;border-radius:16px;padding:10px 10px 10px 12px;font-family:Poppins,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:translateY(140%);transition:transform .35s ease}
+#a2hs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;display:none;align-items:center;gap:10px;background:#33402C;color:#FBF8F1;border-radius:16px;padding:10px 10px 10px 12px;font-family:Poppins,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:translateY(140%);transition:transform .35s ease}
 #a2hs.show{transform:translateY(0)}
 #a2hs img{width:40px;height:40px;border-radius:10px;flex:0 0 40px}
 #a2hs .t{flex:1;font-size:13px;line-height:1.35;background:none;border:0;color:inherit;text-align:left;padding:0;font-family:inherit;cursor:pointer}
