@@ -1,0 +1,16 @@
+{
+  "name": "Різдвяний адвент спільноти · Product Design Club",
+  "short_name": "Адвент PDC",
+  "description": "Нове віконце — щодня о 00:01 (Київ). Відкриті можна переглядати будь-коли.",
+  "lang": "uk",
+  "start_url": "/?source=homescreen",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF8F1",
+  "theme_color": "#FBF8F1",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
