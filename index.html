@@ -473,10 +473,10 @@ var LK_W=900,LK_H=1200,LK_IMG={};
 function lkImg(src){return LK_IMG[src]||(LK_IMG[src]=new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i);};i.onerror=rej;i.src=src;}));}
 function lkRR(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 function lkWrapLine(g,text,maxw,font){g.font=font;var out=[],cur='';text.split(' ').forEach(function(w){var t=cur?cur+' '+w:w;if(g.measureText(t).width<=maxw)cur=t;else{if(cur)out.push(cur);cur=w;}});if(cur)out.push(cur);return out;}
-function lkLayout(g,lines,size,maxw){
+function lkLayout(g,lines,size,maxw,uniform){
   var items=[],h=0;
   lines.forEach(function(line,i){
-    var title=i===0,s=title?Math.round(size*1.2):size,font=s+'px "Kharkiv Tone"',lh=Math.round(s*1.32);
+    var title=(!uniform)&&i===0,s=title?Math.round(size*1.2):size,font=s+'px "Kharkiv Tone"',lh=Math.round(s*1.32);
     var parts=lkWrapLine(g,line,maxw,font);
     parts.forEach(function(p,k){var gap=(title&&k===parts.length-1)?Math.round(size*0.35):0;items.push({text:p,font:font,lh:lh,title:title,gap:gap});h+=lh+gap;});
   });
@@ -546,20 +546,36 @@ async function lkRender(n){
   }
   var zw=zx1-zx0, maxw=zw, cx=zx0+zw/2;
   function halo(on){if(useHalo&&on){g.shadowColor='rgba(250,246,236,0.95)';g.shadowBlur=7;}else{g.shadowBlur=0;g.shadowColor='transparent';}}
-  var segs=[{t:'Від спільноти дизайнерів Product ',hl:false},{t:'Design',hl:true},{t:' Club',hl:false}];
-  function sigWidth(sz){g.font=sz+'px "Kharkiv Tone"';var w=0;segs.forEach(function(sg){w+=g.measureText(sg.t).width;});return w;}
-  var ss=28;while(ss>13 && sigWidth(ss)>maxw){ss-=1;}
-  var sigH=Math.round(ss*1.35)+10;
-  var wishTop=zy0, wishBottom=zy1-sigH, wishMaxh=wishBottom-wishTop;
-  var fs=46,L;for(;fs>=18;fs-=2){L=lkLayout(g,LK_WISHES[n-1],fs,maxw);if(L.h<=wishMaxh)break;}
-  var y=wishTop+Math.max(0,(wishMaxh-L.h)/2);
-  halo(true);
   g.textBaseline='top';
-  L.items.forEach(function(it){g.font=it.font;g.fillStyle=ink;if(center){g.textAlign='center';g.fillText(it.text,cx,y);}else{g.textAlign='left';g.fillText(it.text,zx0,y);}y+=it.lh+it.gap;});
+  function draw(text,font,col,yy){g.font=font;g.fillStyle=col;if(center){g.textAlign='center';g.fillText(text,cx,yy);}else{g.textAlign='left';g.fillText(text,zx0,yy);}}
+  // heading "Зі святами!" — same on every card
+  var head='Зі святами!';
+  var hsz=56; g.font=hsz+'px "Kharkiv Tone"';
+  while(hsz>30 && g.measureText(head).width>maxw){hsz-=2;g.font=hsz+'px "Kharkiv Tone"';}
+  var headH=Math.round(hsz*1.15);
+  // signature: "Від спільноти дизайнерів" + PDC logo
+  var sigSz=30; g.font=sigSz+'px "Kharkiv Tone"';
+  while(sigSz>18 && g.measureText('Від спільноти дизайнерів').width>maxw){sigSz-=1;g.font=sigSz+'px "Kharkiv Tone"';}
+  var sigTextH=Math.round(sigSz*1.2);
+  var logo=await lkImg(LK_LOGO);
+  var logoW=Math.min(300,Math.round(maxw*0.92)), logoH=Math.round(logoW*logo.naturalHeight/logo.naturalWidth);
+  // FIXED spacing — identical on every card: heading -> GAP_HEAD -> body -> GAP_SIG -> signature -> logo
+  var GAP_HEAD=38, GAP_SIG=58, GAP_LOGO=12;
+  var sigBlockH=sigTextH+GAP_LOGO+logoH;
+  var reserved=headH+GAP_HEAD+GAP_SIG+sigBlockH;
+  var bodyMaxh=(zy1-zy0)-reserved;
+  var body=LK_WISHES[n-1];
+  if(body.length>1 && /!\s*$/.test(body[0])) body=body.slice(1);  // drop duplicate greeting; heading covers it
+  var fs=44,L;for(;fs>=16;fs-=2){L=lkLayout(g,body,fs,maxw,true);if(L.h<=bodyMaxh)break;}
+  halo(true);
+  draw(head, hsz+'px "Kharkiv Tone"', '#9C1B16', zy0);
+  var by=zy0+headH+GAP_HEAD;
+  L.items.forEach(function(it){g.font=it.font;g.fillStyle=ink;if(center){g.textAlign='center';g.fillText(it.text,cx,by);}else{g.textAlign='left';g.fillText(it.text,zx0,by);}by+=it.lh+it.gap;});
+  var sy=zy0+headH+GAP_HEAD+L.h+GAP_SIG;
+  draw('Від спільноти дизайнерів', sigSz+'px "Kharkiv Tone"', '#2E3D28', sy);
   halo(false);
-  var totalW=sigWidth(ss), sx=center?(cx-totalW/2):zx0, sby=zy1-Math.round(ss*1.2);
-  g.textAlign='left';g.textBaseline='top';
-  segs.forEach(function(sg){g.font=ss+'px "Kharkiv Tone"';var w=g.measureText(sg.t).width;if(sg.hl){g.fillStyle='#E1E635';lkRR(g,sx-4,sby-Math.round(ss*0.12),w+8,Math.round(ss*1.18),6);g.fill();g.fillStyle='#2c2720';}else{halo(true);g.fillStyle='#6b6b5f';}g.fillText(sg.t,sx,sby);halo(false);sx+=w;});
+  var lx=center?Math.round(cx-logoW/2):zx0, ly=sy+sigTextH+GAP_LOGO;
+  g.drawImage(logo,lx,ly,logoW,logoH);
   return{canvas:c,n:n,bi:(imgIdx>=0?imgIdx:0)};
 }
 function lkParse(){
