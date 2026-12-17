@@ -382,7 +382,10 @@ function decorate(cell,day,st,mobile){
     d.innerHTML='<svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'+(mobile?'':' style="color:#33402C;opacity:.6"')+'><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
     cell.appendChild(d);
   }
-  if(st==='active'&&!preview){ const tp=document.createElement('span'); tp.className='today-pill'; tp.textContent='сьогодні'; cell.appendChild(tp); placeTodayPill(cell,mobile); }
+  if(st==='active'&&!preview){ const tp=document.createElement('span'); tp.className='today-pill'; tp.textContent='сьогодні';
+    var _bg=(cell.style.getPropertyValue('--bg')||getComputedStyle(cell).getPropertyValue('--bg')||'').trim().toLowerCase();
+    if(_bg==='#981210'||_bg==='#1d3a26'){ tp.style.background='#CADA2F'; tp.style.color='#33402C'; } // темний фон → салатова плашка
+    cell.appendChild(tp); placeTodayPill(cell,mobile); }
   if(day===18){ const s=document.createElement('span'); s.className=mobile?'mstar':'xstar'; s.textContent='\u2605'; if(!mobile)s.style.color='#E1E635'; cell.appendChild(s); }
   cell.addEventListener('pointerdown',function(){ cellSparkle(cell); });
   cell.addEventListener('click',function(){ onCell(day,st); });
