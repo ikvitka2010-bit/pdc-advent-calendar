@@ -278,6 +278,12 @@ const today=new Date(kyivToday()+"T00:00:00");
 let unlocked=0; for(let d=1;d<=18;d++){ if(today>=dateForDay(d)) unlocked=d; }
 let preview=false, activeDay;
 if(unlocked===0){ preview=true; activeDay=1; } else { activeDay=unlocked; }
+/* авто-оновлення: якщо настав новий день (за Києвом), перерахувати і показати правильне віконце */
+function lkCurrentUnlocked(){ var t=new Date(kyivToday()+"T00:00:00"), u=0; for(var d=1;d<=18;d++){ if(t>=dateForDay(d)) u=d; } return u; }
+function lkCheckRollover(){ try{ if(lkCurrentUnlocked()!==unlocked) location.reload(); }catch(e){} }
+setInterval(lkCheckRollover, 60000);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) lkCheckRollover(); });
+window.addEventListener('pageshow', lkCheckRollover);
 function stateFor(d){
   if(preview) return d===1 ? 'active':'locked';
   if(d<activeDay) return 'open';
