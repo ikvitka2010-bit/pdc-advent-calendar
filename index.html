@@ -223,6 +223,10 @@ body{background:#FBF8F1;font-family:Poppins,sans-serif;-webkit-font-smoothing:an
 .dd-win .c{margin-top:2px}
 .dd-win #ddT{font-size:17px;color:#2c2720;text-wrap:pretty}.dd-win .cta{margin:14px 0 20px;text-wrap:balance}
 .dd-win button+button{margin-top:10px}
+.dd-card{position:absolute;inset:0;z-index:20;background:#28331F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+.dd-card img{flex:0 1 auto;min-height:0;max-width:100%;border-radius:14px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto;pointer-events:auto}
+.dd-card p{margin:0;font-size:15px;line-height:1.4;text-align:center;text-wrap:balance}
+.dd-card button.g{flex:none;border-color:#FBF8F1;color:#FBF8F1}
 @keyframes ddpop{from{opacity:0;transform:translateY(-46%) scale(.94)}}
 @media(prefers-reduced-motion:reduce){.dd-win{animation:none}}
 #modal.is-didukh{background:#33402C;overflow:hidden;height:min(92vh,820px)}
@@ -521,7 +525,7 @@ const DD_HTML=`<svg class="dd-snow" width="100%" height="100%" aria-hidden="true
     <p id="ddT"></p>
     <p class="r" id="ddR"></p><p class="c" id="ddC"></p>
     <p class="cta">Поділись у&nbsp;чаті клубу, скільки в&nbsp;тебе випало 🎄</p>
-    <button class="y" id="ddShare">Поділитися результатом</button>
+    <button class="y" id="ddShare">Поділитися картинкою</button>
     <button class="g" id="ddMore"></button>
   </section>`;
 function openDidukh(host,opt={}){       // повертає функцію, яка все зупиняє
@@ -686,18 +690,60 @@ function loop(t){
 }
 function wake(){if(!raf&&!signal.aborted){prev=performance.now();raf=requestAnimationFrame(loop);}}
 
+/* --- картинка з результатом: дідух і саме ті монети, що випали --- */
+const SHARE='Поділитися картинкою';let card=null,cardN=0,wishNow='';
+function getCard(){return card||(card=makeCard());}
+async function makeCard(){
+  const CW=1080,CH=1350,M=72,e=document.createElement('canvas');e.width=CW;e.height=CH;const q=e.getContext('2d');
+  const KT='"Kharkiv Tone",Poppins,sans-serif',PP='Poppins,sans-serif';
+  if(document.fonts)await Promise.all(['400 60px "Kharkiv Tone"','400 34px Poppins','600 34px Poppins'].map(f=>document.fonts.load(f,'Різдво 25').catch(()=>{})));
+  if(im.decode)await im.decode().catch(()=>{});
+  q.fillStyle='#33402C';q.fillRect(0,0,CW,CH);
+  q.strokeStyle='rgba(251,248,241,.2)';q.lineWidth=3;     // сніжинки лише там, де немає тексту
+  for(let i=0;i<30;i++){const x=(i*397)%CW,y=560+(i*211)%700,z=8+i%4*3;q.beginPath();for(let a=0;a<4;a++){const u=Math.cos(a*Math.PI/4)*z,v=Math.sin(a*Math.PI/4)*z;q.moveTo(x-u,y-v);q.lineTo(x+u,y+v);}q.stroke();}
+  const ih2=900,iw2=ih2*CFG.imgRatio;q.drawImage(im,(CW-iw2)/2,CH-ih2+6,iw2,ih2);
+  const z=CW/W;for(const c of coins){if(!c.hit)continue;const d=(c.k.r+2)*2*z;q.save();q.translate(c.x*z,CH-(floor-c.y)*z);q.rotate(c.rot);q.drawImage(c.k.pic,-d/2,-d/2,d,d);q.restore();}
+  q.textBaseline='alphabetic';q.textAlign='left';
+  q.fillStyle='#ECE6D3';q.font='400 34px '+PP;q.fillText('З\u00a0мого дідуха випало',M,104);
+  const sum=money(total);let fs=104;do{q.font='400 '+fs+'px '+KT;fs-=2;}while(q.measureText(sum).width>CW-2*M);
+  q.fillStyle='#E1E635';q.fillText(sum,M,212);
+  q.fillStyle='#FBF8F1';q.font='600 38px '+PP;q.fillText(coinsN(count),M,276);
+  q.font='400 34px '+PP;const lines=[];let ln='';           // привітання: переносимо лише по звичайних пробілах
+  for(const w of wishNow.split(' ')){const t=ln?ln+' '+w:w;if(ln&&q.measureText(t).width>CW-2*M){lines.push(ln);ln=w;}else ln=t;}lines.push(ln);
+  lines.forEach((t,i)=>q.fillText(t,M,346+i*48));
+  const blob=await new Promise(o=>e.toBlob(o,'image/jpeg',.92));if(!blob)throw Error('no image');
+  return new File([blob],'didukh-pdc-2026.jpg',{type:'image/jpeg'});
+}
+function showCard(f){                // браузер не вміє ділитись файлом: показуємо картинку, щоб зберегти довгим натиском
+  const v=document.createElement('div'),u=URL.createObjectURL(f);v.className='dd-card';v.setAttribute('role','dialog');v.setAttribute('aria-label','Картинка з\u00a0результатом');
+  v.innerHTML='<img alt="Дідух і\u00a0монети, що випали"><p>Затисни картинку й\u00a0збережи її або\u00a0зроби скриншот</p><button class="g">Назад</button>';
+  v.querySelector('img').src=u;v.querySelector('button').onclick=()=>{v.remove();URL.revokeObjectURL(u);$('ddShare').focus({preventScroll:true});};
+  host.appendChild(v);v.querySelector('button').focus({preventScroll:true});
+}
+
 /* --- віконце з привітанням --- */
 function finish(){
-  $('ddT').textContent=nextWish();
+  $('ddT').textContent=wishNow=nextWish();
   $('ddR').textContent=money(total);$('ddC').textContent=coinsN(count);
-  $('ddMore').textContent=done?'Почати спочатку':'Трусити ще';$('ddShare').textContent='Поділитися результатом';
+  $('ddMore').textContent=done?'Почати спочатку':'Трусити ще';$('ddShare').textContent=SHARE;
   since=0;win.hidden=false;win.focus({preventScroll:true});
+  card=null;const n=++cardN;setTimeout(()=>{if(n===cardN&&!win.hidden&&!signal.aborted)getCard().catch(()=>{});},900); // готуємо картинку наперед
 }
-$('ddMore').onclick=()=>{win.hidden=true;if(done)reset();btn.focus({preventScroll:true});wake();};
+$('ddMore').onclick=()=>{cardN++;card=null;win.hidden=true;if(done)reset();btn.focus({preventScroll:true});wake();};
 $('ddShare').onclick=async e=>{
-  const b=e.currentTarget,txt='З мого різдвяного дідуха випало '+money(total)+' — це '+coinsN(count)+' 🎄 А в тебе скільки?';
-  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text:txt});return;}catch(x){if(x.name==='AbortError')return;}}
-  try{await navigator.clipboard.writeText(txt);b.textContent='Скопійовано, встав у\u00a0чат';}catch(x){b.textContent='Зроби скриншот для\u00a0чату';}
+  const b=e.currentTarget;b.disabled=true;let f;
+  try{f=await getCard();}catch(x){card=null;b.textContent='Зроби скриншот для\u00a0чату';b.disabled=false;return;}
+  b.disabled=false;
+  if(touch){
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return;}catch(x){if(x.name==='AbortError')return;}}
+    showCard(f);return;
+  }
+  try{
+    const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;
+    if(dl)await dl.save({filename:f.name,data:f});
+    else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+    b.textContent='Збережено, додай у\u00a0чат';
+  }catch(x){if(!(x&&x.code==='cancelled'))showCard(f);}
 };
 
 /* --- керування: рух телефона, перетягування, кнопка --- */
